@@ -1,0 +1,209 @@
+{
+  "id": "first-light",
+  "title": "First Light",
+  "artist": "Demo Session",
+  "instrument": "bass",
+  "tuning": [
+    "G",
+    "D",
+    "A",
+    "E"
+  ],
+  "audioUrl": "/audio/first-light.mp3",
+  "bpm": 96,
+  "beatsPerBar": 4,
+  "events": [
+    {
+      "start": 0,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 0.3125,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 0.625,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 0.9375,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 1.25,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 5
+    },
+    {
+      "start": 1.5625,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 1.875,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 2.1875,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 2.5,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 7
+    },
+    {
+      "start": 2.8125,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 5
+    },
+    {
+      "start": 3.125,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 3.4375,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 5
+    },
+    {
+      "start": 3.75,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 7
+    },
+    {
+      "start": 4.0625,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 4.375,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 4.6875,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 5,
+      "duration": 0.2625,
+      "string": 3,
+      "fret": 3
+    },
+    {
+      "start": 5.3125,
+      "duration": 0.2625,
+      "string": 3,
+      "fret": 3
+    },
+    {
+      "start": 5.625,
+      "duration": 0.2625,
+      "string": 3,
+      "fret": 5
+    },
+    {
+      "start": 5.9375,
+      "duration": 0.2625,
+      "string": 3,
+      "fret": 3
+    },
+    {
+      "start": 6.25,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 5
+    },
+    {
+      "start": 6.5625,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 6.875,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 7.1875,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 7.5,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 5
+    },
+    {
+      "start": 7.8125,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 7
+    },
+    {
+      "start": 8.125,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 5
+    },
+    {
+      "start": 8.4375,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 3
+    },
+    {
+      "start": 8.75,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 9.0625,
+      "duration": 0.2625,
+      "string": 3,
+      "fret": 3
+    },
+    {
+      "start": 9.375,
+      "duration": 0.2625,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 9.6875,
+      "duration": 0.625,
+      "string": 2,
+      "fret": 0
+    }
+  ]
+}

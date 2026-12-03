@@ -1,0 +1,101 @@
+{
+  "id": "low-tide",
+  "title": "Low Tide",
+  "artist": "Demo Session",
+  "instrument": "bass",
+  "tuning": [
+    "G",
+    "D",
+    "A",
+    "E"
+  ],
+  "audioUrl": "/audio/low-tide.mp3",
+  "bpm": 84,
+  "beatsPerBar": 4,
+  "events": [
+    {
+      "start": 0,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 0.7143,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 3
+    },
+    {
+      "start": 1.4286,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 5
+    },
+    {
+      "start": 2.1429,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 3
+    },
+    {
+      "start": 2.8571,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 7
+    },
+    {
+      "start": 3.5714,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 5
+    },
+    {
+      "start": 4.2857,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 3
+    },
+    {
+      "start": 5,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 5.7143,
+      "duration": 0.5714,
+      "string": 0,
+      "fret": 5
+    },
+    {
+      "start": 6.4286,
+      "duration": 0.5714,
+      "string": 0,
+      "fret": 7
+    },
+    {
+      "start": 7.1429,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 5
+    },
+    {
+      "start": 7.8571,
+      "duration": 0.5714,
+      "string": 1,
+      "fret": 3
+    },
+    {
+      "start": 8.5714,
+      "duration": 1.0714,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 10,
+      "duration": 1.0714,
+      "string": 0,
+      "fret": 5
+    }
+  ]
+}

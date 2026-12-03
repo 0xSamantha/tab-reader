@@ -1,0 +1,217 @@
+{
+  "id": "open-road",
+  "title": "Open Road",
+  "artist": "Demo Session",
+  "instrument": "guitar",
+  "tuning": [
+    "E",
+    "B",
+    "G",
+    "D",
+    "A",
+    "E"
+  ],
+  "audioUrl": "/audio/open-road.mp3",
+  "bpm": 110,
+  "beatsPerBar": 4,
+  "events": [
+    {
+      "start": 0,
+      "duration": 0.2291,
+      "string": 0,
+      "fret": 0
+    },
+    {
+      "start": 0.2727,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 0.5455,
+      "duration": 0.2291,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 0.8182,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 1.0909,
+      "duration": 0.2291,
+      "string": 0,
+      "fret": 0
+    },
+    {
+      "start": 1.3636,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 1.6364,
+      "duration": 0.2291,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 1.9091,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 2.1818,
+      "duration": 0.2291,
+      "string": 0,
+      "fret": 0
+    },
+    {
+      "start": 2.4545,
+      "duration": 0.2291,
+      "string": 0,
+      "fret": 3
+    },
+    {
+      "start": 2.7273,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 3,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 3
+    },
+    {
+      "start": 3.2727,
+      "duration": 0.2291,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 3.5455,
+      "duration": 0.2291,
+      "string": 2,
+      "fret": 2
+    },
+    {
+      "start": 3.8182,
+      "duration": 0.2291,
+      "string": 3,
+      "fret": 0
+    },
+    {
+      "start": 4.0909,
+      "duration": 0.2291,
+      "string": 3,
+      "fret": 2
+    },
+    {
+      "start": 4.3636,
+      "duration": 0.2291,
+      "string": 4,
+      "fret": 0
+    },
+    {
+      "start": 4.6364,
+      "duration": 0.2291,
+      "string": 4,
+      "fret": 2
+    },
+    {
+      "start": 4.9091,
+      "duration": 0.2291,
+      "string": 3,
+      "fret": 0
+    },
+    {
+      "start": 5.1818,
+      "duration": 0.2291,
+      "string": 3,
+      "fret": 2
+    },
+    {
+      "start": 5.4545,
+      "duration": 0.2291,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 5.7273,
+      "duration": 0.2291,
+      "string": 2,
+      "fret": 2
+    },
+    {
+      "start": 6,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 6.2727,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 3
+    },
+    {
+      "start": 6.5455,
+      "duration": 0.2291,
+      "string": 0,
+      "fret": 0
+    },
+    {
+      "start": 6.8182,
+      "duration": 0.2291,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 7.0909,
+      "duration": 0.2291,
+      "string": 2,
+      "fret": 0
+    },
+    {
+      "start": 7.3636,
+      "duration": 0.2291,
+      "string": 3,
+      "fret": 0
+    },
+    {
+      "start": 7.6364,
+      "duration": 0.2291,
+      "string": 4,
+      "fret": 0
+    },
+    {
+      "start": 7.9091,
+      "duration": 0.2291,
+      "string": 5,
+      "fret": 0
+    },
+    {
+      "start": 8.4545,
+      "duration": 0.5455,
+      "string": 0,
+      "fret": 0
+    },
+    {
+      "start": 8.4545,
+      "duration": 0.5455,
+      "string": 1,
+      "fret": 0
+    },
+    {
+      "start": 8.4545,
+      "duration": 0.5455,
+      "string": 2,
+      "fret": 0
+    }
+  ]
+}
