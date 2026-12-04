@@ -8,6 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "music-bridge": "node scripts/music-bridge.mjs",
+    "import-tab": "node scripts/import-tab.mjs",
+    "extract-tab": "node scripts/extract-events.mjs",
     "generate-audio": "node scripts/generate-audio.mjs"
   },
   "dependencies": {

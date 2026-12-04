@@ -12,7 +12,6 @@ const REQUIRED_FIELDS = [
   'artist',
   'instrument',
   'tuning',
-  'audioUrl',
   'bpm',
   'beatsPerBar',
   'events',
@@ -85,12 +84,26 @@ export function validateTab(input: unknown): ValidationResult {
   }
 
   let audioUrl: string | undefined;
-  if ('audioUrl' in input) {
-    if (isNonEmptyString(input.audioUrl)) {
-      audioUrl = input.audioUrl;
+  const audioUrlProvided = 'audioUrl' in input;
+  if (audioUrlProvided && isNonEmptyString(input.audioUrl)) {
+    audioUrl = input.audioUrl;
+  }
+
+  let musicTrack: string | undefined;
+  if ('musicTrack' in input && input.musicTrack !== undefined) {
+    if (isNonEmptyString(input.musicTrack)) {
+      musicTrack = input.musicTrack.trim();
     } else {
-      errors.push('Missing audio: audioUrl is empty.');
+      errors.push('Field musicTrack must be a non-empty string when present.');
     }
+  }
+
+  if (!audioUrl && !musicTrack) {
+    errors.push(
+      audioUrlProvided
+        ? 'Missing audio: audioUrl is empty.'
+        : 'Missing audio: provide audioUrl or musicTrack (Apple Music).',
+    );
   }
 
   let bpm: number | undefined;
@@ -220,7 +233,8 @@ export function validateTab(input: unknown): ValidationResult {
       artist: artist as string,
       instrument: instrument as Instrument,
       tuning: tuning as string[],
-      audioUrl: audioUrl as string,
+      audioUrl: audioUrl ?? '',
+      ...(musicTrack ? { musicTrack } : {}),
       bpm: bpm as number,
       beatsPerBar: beatsPerBar as number,
       events: events as TabEvent[],

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
-  CameraStatus,
   FreezeBehavior,
+  GestureZone,
   PlayerState,
   Sensitivity,
   Tab,
@@ -9,6 +9,21 @@ import type {
 } from './types';
 import { validateTab } from './lib/validateTab';
 import { useMotionGate } from './lib/useMotionGate';
+import {
+  GESTURE_ZONE_GLYPHS,
+  GESTURE_ZONE_LABELS,
+  MUSIC_ZONE_GLYPHS,
+  MUSIC_ZONE_LABELS,
+  seekTarget,
+} from './lib/gesture';
+import {
+  commandForZone,
+  fetchMusicStatus,
+  sendMusicCommand,
+  type MusicCommand,
+  type MusicStatus,
+} from './lib/musicBridge';
+import { tabMatchesMusic } from './lib/trackMatch';
 import {
   applyPitchPreservingRate,
   scheduleCountIn,
@@ -61,6 +76,14 @@ export default function App() {
   const [sensitivity, setSensitivity] = useState<Sensitivity>('medium');
   const [previewVisible, setPreviewVisible] = useState(true);
   const [showPointPrompt, setShowPointPrompt] = useState(false);
+  const [gesturesEnabled, setGesturesEnabled] = useState(true);
+  const [gestureStep, setGestureStep] = useState(5);
+  const [gestureFlash, setGestureFlash] = useState<GestureZone | null>(null);
+  const [musicMode, setMusicMode] = useState(false);
+  const [musicStatus, setMusicStatus] = useState<MusicStatus | null>(null);
+  const [musicError, setMusicError] = useState<string | null>(null);
+  const [autoMatch, setAutoMatch] = useState(true);
+  const [musicOnly, setMusicOnly] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -77,8 +100,16 @@ export default function App() {
   const countInCancelRef = useRef<(() => void) | null>(null);
   const freezeRef = useRef<() => void>(() => {});
   const resumeRef = useRef<() => void>(() => {});
+  const gestureStepRef = useRef(gestureStep);
+  const gestureFlashTimerRef = useRef<number | null>(null);
+  const musicModeRef = useRef(musicMode);
+  const musicClockRef = useRef<{ position: number; at: number; playing: boolean } | null>(null);
+  const lastAutoTrackRef = useRef('');
+  gestureStepRef.current = gestureStep;
+  musicModeRef.current = musicMode;
 
-  const cameraActive = Boolean(tab) && (gateEnabled || previewVisible);
+  const cameraActive =
+    (Boolean(tab) || musicMode) && (gateEnabled || previewVisible || gesturesEnabled);
   const {
     videoRef,
     stream,
@@ -89,10 +120,17 @@ export default function App() {
     history,
     region,
     setRegion,
+    zones,
+    activeZone,
     isMovingRef,
     everSawMotionRef,
     resetDetection,
-  } = useMotionGate({ active: cameraActive, sensitivity });
+  } = useMotionGate({
+    active: cameraActive,
+    sensitivity,
+    gesturesEnabled,
+    onGesture: performGesture,
+  });
 
   const cameraReadyRef = useRef(false);
 
@@ -230,17 +268,30 @@ export default function App() {
         if (!Array.isArray(payload)) {
           throw new Error('Manifest must be an array.');
         }
-        const list = payload.filter((entry): entry is TabSummary => {
+        const list: TabSummary[] = [];
+        for (const entry of payload) {
           if (typeof entry !== 'object' || entry === null) {
-            return false;
+            continue;
           }
           const record = entry as Record<string, unknown>;
-          return (
-            typeof record.id === 'string' &&
-            typeof record.title === 'string' &&
-            typeof record.file === 'string'
-          );
-        });
+          if (
+            typeof record.id !== 'string' ||
+            typeof record.title !== 'string' ||
+            typeof record.file !== 'string'
+          ) {
+            continue;
+          }
+          const musicTrack =
+            typeof record.musicTrack === 'string' && record.musicTrack.trim().length > 0
+              ? record.musicTrack.trim()
+              : undefined;
+          list.push({
+            id: record.id,
+            title: record.title,
+            file: record.file,
+            ...(musicTrack ? { musicTrack } : {}),
+          });
+        }
         if (list.length === 0) {
           throw new Error('No demo sections found.');
         }
@@ -270,6 +321,109 @@ export default function App() {
       applyPitchPreservingRate(audio, speed);
     }
   }, [speed, tab?.id]);
+
+  useEffect(
+    () => () => {
+      if (gestureFlashTimerRef.current !== null) {
+        window.clearTimeout(gestureFlashTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!musicMode) {
+      musicClockRef.current = null;
+      setMusicStatus(null);
+      setMusicError(null);
+      return;
+    }
+
+    cancelCountIn();
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+    }
+    heldPausedAudioRef.current = false;
+    audioStartWallRef.current = null;
+    changeState('paused');
+    setShowPointPrompt(false);
+
+    let cancelled = false;
+    let timer = 0;
+
+    const poll = async () => {
+      try {
+        const status = await fetchMusicStatus();
+        if (cancelled) {
+          return;
+        }
+        setMusicStatus(status);
+        setMusicError(null);
+        if (status.duration > 0) {
+          setSongDuration(status.duration);
+        }
+        musicClockRef.current = {
+          position: status.position,
+          at: performance.now(),
+          playing: status.playing,
+        };
+      } catch (error) {
+        if (cancelled) {
+          return;
+        }
+        setMusicStatus(null);
+        musicClockRef.current = null;
+        setMusicError(
+          error instanceof Error ? error.message : 'Start the bridge with npm run music-bridge.',
+        );
+      } finally {
+        if (!cancelled) {
+          timer = window.setTimeout(() => {
+            void poll();
+          }, 700);
+        }
+      }
+    };
+
+    void poll();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [musicMode, cancelCountIn, changeState]);
+
+  const musicTrackName = musicMode ? (musicStatus?.track?.trim() ?? '') : '';
+  const tabMatchesMusicTrack = Boolean(tab && tabMatchesMusic(tab, musicTrackName));
+  const hideTabForMusic = musicMode && (musicOnly || (autoMatch && !tabMatchesMusicTrack));
+
+  useEffect(() => {
+    if (!musicMode || !autoMatch || musicOnly) {
+      lastAutoTrackRef.current = '';
+      return;
+    }
+    const track = musicTrackName;
+    if (!track) {
+      lastAutoTrackRef.current = '';
+      return;
+    }
+    if (sections.length === 0) {
+      return;
+    }
+    if (lastAutoTrackRef.current === track) {
+      return;
+    }
+    lastAutoTrackRef.current = track;
+    const summary = sections.find((section) => tabMatchesMusic(section, track));
+    if (!summary) {
+      return;
+    }
+    if (selectedId !== summary.id) {
+      setSelectedId(summary.id);
+    }
+    void loadDemo(summary);
+  }, [musicMode, autoMatch, musicOnly, musicTrackName, sections, selectedId, loadDemo]);
 
   useEffect(() => {
     if (!gateEnabled || cameraStatus !== 'ready') {
@@ -317,6 +471,20 @@ export default function App() {
 
     const loop = () => {
       animationFrame = requestAnimationFrame(loop);
+
+      if (musicModeRef.current) {
+        const clock = musicClockRef.current;
+        if (clock) {
+          const next = clock.playing
+            ? clock.position + (performance.now() - clock.at) / 1000
+            : clock.position;
+          setDisplayTime((previous) =>
+            Math.abs(previous - next) > 0.008 ? next : previous,
+          );
+        }
+        return;
+      }
+
       const audio = audioRef.current;
       if (!audio) {
         return;
@@ -371,8 +539,18 @@ export default function App() {
   }, [everSawMotionRef, isMovingRef]);
 
   function handlePlay() {
+    if (musicModeRef.current) {
+      void runMusicCommand('playpause');
+      return;
+    }
+
     const audio = audioRef.current;
-    if (!audio || !tabRef.current || audioErrorRef.current) {
+    const currentTab = tabRef.current;
+    if (!audio || !currentTab || audioErrorRef.current) {
+      return;
+    }
+    if (!currentTab.audioUrl) {
+      setAudioError('This tab has no local audio. Turn on Control Apple Music to follow it.');
       return;
     }
 
@@ -399,6 +577,11 @@ export default function App() {
   }
 
   function handlePause() {
+    if (musicModeRef.current) {
+      void runMusicCommand('playpause');
+      return;
+    }
+
     const current = stateRef.current;
     if (current === 'idle' || current === 'paused' || current === 'ended') {
       return;
@@ -424,6 +607,29 @@ export default function App() {
     audioStartWallRef.current = null;
     changeState('paused');
     setShowPointPrompt(false);
+  }
+
+  async function runMusicCommand(command: MusicCommand) {
+    try {
+      await sendMusicCommand(command);
+      setMusicError(null);
+    } catch (error) {
+      setMusicError(
+        error instanceof Error ? error.message : 'Start the bridge with npm run music-bridge.',
+      );
+    }
+  }
+
+  function handlePrevious() {
+    void runMusicCommand('previous');
+  }
+
+  function handleNext() {
+    void runMusicCommand('next');
+  }
+
+  function handleMusicMode(value: boolean) {
+    setMusicMode(value);
   }
 
   function handleRestart() {
@@ -458,7 +664,7 @@ export default function App() {
   }
 
   function handleAudioError() {
-    if (!tabRef.current) {
+    if (!tabRef.current || !tabRef.current.audioUrl || musicModeRef.current) {
       return;
     }
     cancelCountIn();
@@ -555,7 +761,74 @@ export default function App() {
     }
   }
 
-  const audioReady = Boolean(tab) && audioError === null;
+  function flashGesture(zone: GestureZone) {
+    setGestureFlash(zone);
+    if (gestureFlashTimerRef.current !== null) {
+      window.clearTimeout(gestureFlashTimerRef.current);
+    }
+    gestureFlashTimerRef.current = window.setTimeout(() => {
+      gestureFlashTimerRef.current = null;
+      setGestureFlash(null);
+    }, 900);
+  }
+
+  function seekBy(delta: number) {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+    const base = stateRef.current === 'held' ? frozenTimeRef.current : audio.currentTime;
+    const next = seekTarget(base, delta, audio.duration);
+    try {
+      audio.currentTime = next;
+    } catch {
+      return;
+    }
+    if (stateRef.current === 'held') {
+      frozenTimeRef.current = next;
+    }
+    if (stateRef.current === 'ended') {
+      changeState('paused');
+    }
+    setDisplayTime(next);
+  }
+
+  function performGesture(zone: GestureZone) {
+    if (!tabRef.current && !musicModeRef.current) {
+      return;
+    }
+    flashGesture(zone);
+
+    if (musicModeRef.current) {
+      void runMusicCommand(commandForZone(zone));
+      return;
+    }
+
+    const current = stateRef.current;
+
+    if (zone === 'center') {
+      if (current === 'playing' || current === 'held') {
+        handlePause();
+      } else if (current === 'paused' || current === 'ended') {
+        handlePlay();
+      }
+      return;
+    }
+
+    if (current === 'idle' || current === 'count-in') {
+      return;
+    }
+    seekBy(zone === 'left' ? -gestureStepRef.current : gestureStepRef.current);
+  }
+
+  function handleGestures(value: boolean) {
+    setGesturesEnabled(value);
+    if (!value) {
+      setGestureFlash(null);
+    }
+  }
+
+  const audioReady = Boolean(tab?.audioUrl) && audioError === null;
   const hasErrors = tabErrors.length > 0;
 
   return (
@@ -607,7 +880,24 @@ export default function App() {
         <div className="stage">
           {manifestError ? <p className="banner banner--error">{manifestError}</p> : null}
 
-          {hasErrors ? (
+          {hideTabForMusic ? (
+            <section className="panel music-only-panel" aria-label="Music only">
+              <div className="music-only-panel__mark" aria-hidden="true">
+                ♪
+              </div>
+              <h2>Music only</h2>
+              <p>
+                {musicTrackName
+                  ? `Playing “${musicTrackName}” — no matching tab is loaded.`
+                  : 'No track is playing in Apple Music.'}
+              </p>
+              <p className="music-only-panel__hint">
+                {musicTrackName
+                  ? 'Add or auto-load a tab whose musicTrack matches this song, or turn off Music only to show the selected tab.'
+                  : 'Start a song in Apple Music, or turn off Music only to show the selected tab.'}
+              </p>
+            </section>
+          ) : hasErrors ? (
             <section className="panel error-panel" aria-label="Tab file errors">
               <h2>This tab file can’t be loaded</h2>
               <p>Nothing is rendered until every field is valid.</p>
@@ -632,6 +922,26 @@ export default function App() {
 
           <div className="status-row">
             <StateBadge state={state} cameraStatus={cameraStatus} />
+            {gestureFlash ? (
+              <p className="gesture-flash" role="status">
+                <span aria-hidden="true">
+                  {(musicMode ? MUSIC_ZONE_GLYPHS : GESTURE_ZONE_GLYPHS)[gestureFlash]}
+                </span>
+                {(musicMode ? MUSIC_ZONE_LABELS : GESTURE_ZONE_LABELS)[gestureFlash]}
+              </p>
+            ) : null}
+            {musicMode ? (
+              <p
+                className={`music-badge${musicError ? ' music-badge--error' : ''}`}
+                role="status"
+              >
+                {musicError
+                  ? 'Apple Music bridge offline'
+                  : musicStatus
+                    ? `Apple Music · ${musicStatus.state}${musicStatus.track ? ` · ${musicStatus.track}` : ''}`
+                    : 'Connecting to Apple Music…'}
+              </p>
+            ) : null}
             {showPointPrompt ? (
               <p className="prompt" role="status">
                 Point the camera at your picking hand.
@@ -646,33 +956,17 @@ export default function App() {
         </div>
 
         <aside className="sidebar">
-          <Controls
-            state={state}
-            speed={speed}
-            countIn={countIn}
-            motionGate={gateEnabled}
-            freezeBehavior={freezeBehavior}
-            sensitivity={sensitivity}
-            previewVisible={previewVisible}
-            cameraStatus={cameraStatus}
-            cameraMessage={cameraMessage}
-            canPlay={audioReady}
-            onPlay={handlePlay}
-            onPause={handlePause}
-            onRestart={handleRestart}
-            onSpeed={handleSpeed}
-            onCountIn={setCountIn}
-            onMotionGate={handleGate}
-            onFreezeBehavior={handleFreezeBehavior}
-            onSensitivity={setSensitivity}
-            onPreviewVisible={setPreviewVisible}
-          />
-
           <section className="panel camera-panel" aria-label="Hand watch">
             <div className="panel__head">
               <h2>Hand watch</h2>
               <span className="panel__hint">
-                {gateEnabled ? 'freezes the highlight' : 'camera preview only'}
+                {gesturesEnabled
+                  ? musicMode
+                    ? 'top zones: previous · pause · next'
+                    : 'top zones: rewind · pause · forward'
+                  : gateEnabled
+                    ? 'freezes the highlight'
+                    : 'camera preview only'}
               </span>
             </div>
             <CameraPreview
@@ -681,6 +975,10 @@ export default function App() {
               status={cameraStatus}
               message={cameraMessage}
               region={region}
+              zones={zones}
+              activeZone={activeZone}
+              gesturesEnabled={gesturesEnabled}
+              musicMode={musicMode}
               visible={previewVisible}
               onRegionChange={setRegion}
             />
@@ -694,6 +992,43 @@ export default function App() {
             />
           </section>
 
+          <Controls
+            state={state}
+            speed={speed}
+            countIn={countIn}
+            motionGate={gateEnabled}
+            freezeBehavior={freezeBehavior}
+            sensitivity={sensitivity}
+            previewVisible={previewVisible}
+            cameraStatus={cameraStatus}
+            cameraMessage={cameraMessage}
+            canPlay={audioReady}
+            gestures={gesturesEnabled}
+            gestureStep={gestureStep}
+            musicMode={musicMode}
+            musicState={musicStatus?.state ?? null}
+            musicTrack={musicStatus?.track || null}
+            musicError={musicError}
+            autoMatch={autoMatch}
+            musicOnly={musicOnly}
+            onPlay={handlePlay}
+            onPause={handlePause}
+            onRestart={handleRestart}
+            onSpeed={handleSpeed}
+            onCountIn={setCountIn}
+            onMotionGate={handleGate}
+            onFreezeBehavior={handleFreezeBehavior}
+            onSensitivity={setSensitivity}
+            onPreviewVisible={setPreviewVisible}
+            onGestures={handleGestures}
+            onGestureStep={setGestureStep}
+            onMusicMode={handleMusicMode}
+            onPrevious={handlePrevious}
+            onNext={handleNext}
+            onAutoMatch={setAutoMatch}
+            onMusicOnly={setMusicOnly}
+          />
+
           <p className="fineprint">
             The tab is a known score. No transcription runs, nothing is scored, and no video is
             stored or uploaded.
@@ -703,7 +1038,7 @@ export default function App() {
 
       <audio
         ref={audioRef}
-        src={tab?.audioUrl}
+        src={tab?.audioUrl || undefined}
         preload="auto"
         onLoadedMetadata={handleLoadedMetadata}
         onDurationChange={handleLoadedMetadata}

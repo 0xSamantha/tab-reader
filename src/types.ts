@@ -18,6 +18,8 @@ export interface Tab {
   /** Open-string names, top printed line first. */
   tuning: string[];
   audioUrl: string;
+  /** Exact Apple Music track title this tab follows, when known. */
+  musicTrack?: string;
   bpm: number;
   beatsPerBar: number;
   events: TabEvent[];
@@ -31,8 +33,13 @@ export type FreezeBehavior = 'hold' | 'pause';
 
 export type Sensitivity = 'low' | 'medium' | 'high';
 
+export type GestureZone = 'left' | 'center' | 'right';
+
+export type ZoneActivity = Record<GestureZone, number>;
+
 export interface TabSummary {
   id: string;
   title: string;
   file: string;
+  musicTrack?: string;
 }

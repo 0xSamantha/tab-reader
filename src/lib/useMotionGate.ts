@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MOTION_THRESHOLDS } from './sensitivity';
-import type { CameraStatus, Sensitivity } from '../types';
+import { GESTURE_ZONES, dominantZone, zoneRect } from './gesture';
+import type { CameraStatus, GestureZone, Sensitivity, ZoneActivity } from '../types';
 
 export interface MotionRegion {
   x: number;
@@ -15,6 +16,10 @@ const SMOOTHING_SECONDS = 0.22;
 const STOP_DELAY_MS = 300;
 const SAMPLE_INTERVAL_MS = 50;
 const REGION_PIXEL_DIFF = 18;
+const ZONE_DWELL_MS = 220;
+const ZONE_COOLDOWN_MS = 500;
+
+const EMPTY_ZONES: ZoneActivity = { left: 0, center: 0, right: 0 };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -84,6 +89,9 @@ export interface UseMotionGateOptions {
   /** True when the camera should be open (motion gate or preview enabled). */
   active: boolean;
   sensitivity: Sensitivity;
+  /** When false, zones are still measured but never fire a gesture. */
+  gesturesEnabled?: boolean;
+  onGesture?: (zone: GestureZone) => void;
 }
 
 export interface MotionGate {
@@ -96,6 +104,8 @@ export interface MotionGate {
   history: number[];
   region: MotionRegion;
   setRegion: (region: MotionRegion) => void;
+  zones: ZoneActivity;
+  activeZone: GestureZone | null;
   motionRef: React.RefObject<number>;
   isMovingRef: React.RefObject<boolean>;
   everSawMotionRef: React.RefObject<boolean>;
@@ -105,6 +115,8 @@ export interface MotionGate {
 export function useMotionGate({
   active,
   sensitivity,
+  gesturesEnabled = false,
+  onGesture,
 }: UseMotionGateOptions): MotionGate {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -114,6 +126,13 @@ export function useMotionGate({
   const [isMoving, setIsMoving] = useState(false);
   const [history, setHistory] = useState<number[]>([]);
   const [region, setRegionState] = useState<MotionRegion>(loadRegion);
+  const [zones, setZones] = useState<ZoneActivity>(EMPTY_ZONES);
+  const [activeZone, setActiveZone] = useState<GestureZone | null>(null);
+
+  const onGestureRef = useRef(onGesture);
+  const gesturesEnabledRef = useRef(gesturesEnabled);
+  onGestureRef.current = onGesture;
+  gesturesEnabledRef.current = gesturesEnabled;
 
   const regionRef = useRef(region);
   const thresholdsRef = useRef(MOTION_THRESHOLDS[sensitivity]);
@@ -122,6 +141,11 @@ export function useMotionGate({
   const everSawMotionRef = useRef(false);
   const stopSinceRef = useRef<number | null>(null);
   const historyRef = useRef<number[]>([]);
+  const zonesRef = useRef<ZoneActivity>(EMPTY_ZONES);
+  const candidateRef = useRef<GestureZone | null>(null);
+  const candidateSinceRef = useRef<number | null>(null);
+  const latchedRef = useRef(false);
+  const lastFireRef = useRef(0);
 
   thresholdsRef.current = MOTION_THRESHOLDS[sensitivity];
   regionRef.current = region;
@@ -137,7 +161,12 @@ export function useMotionGate({
     everSawMotionRef.current = false;
     stopSinceRef.current = null;
     historyRef.current = [];
+    candidateRef.current = null;
+    candidateSinceRef.current = null;
+    latchedRef.current = false;
     setHistory([]);
+    setZones(EMPTY_ZONES);
+    setActiveZone(null);
   }, []);
 
   useEffect(() => {
@@ -194,8 +223,14 @@ export function useMotionGate({
       motionRef.current = 0;
       isMovingRef.current = false;
       stopSinceRef.current = null;
+      zonesRef.current = EMPTY_ZONES;
+      candidateRef.current = null;
+      candidateSinceRef.current = null;
+      latchedRef.current = false;
       setMotion(0);
       setIsMoving(false);
+      setZones(EMPTY_ZONES);
+      setActiveZone(null);
     }
   }, [cameraStatus]);
 
@@ -256,6 +291,38 @@ export function useMotionGate({
         return;
       }
 
+      const alpha = 1 - Math.exp(-delta / SMOOTHING_SECONDS);
+
+      const nextZones: ZoneActivity = { left: 0, center: 0, right: 0 };
+      for (const zone of GESTURE_ZONES) {
+        const rect = zoneRect(zone);
+        const zx0 = clamp(Math.floor(rect.x * width), 0, width - 1);
+        const zy0 = clamp(Math.floor(rect.y * height), 0, height - 1);
+        const zx1 = clamp(Math.ceil((rect.x + rect.w) * width), zx0 + 1, width);
+        const zy1 = clamp(Math.ceil((rect.y + rect.h) * height), zy0 + 1, height);
+
+        let zoneChanged = 0;
+        let zoneTotal = 0;
+        for (let y = zy0; y < zy1; y += 1) {
+          const row = y * width;
+          for (let x = zx0; x < zx1; x += 1) {
+            const index = row + x;
+            if (Math.abs(gray[index] - previousGray[index]) > REGION_PIXEL_DIFF) {
+              zoneChanged += 1;
+            }
+            zoneTotal += 1;
+          }
+        }
+
+        const zoneRaw = zoneTotal > 0 ? zoneChanged / zoneTotal : 0;
+        nextZones[zone] = clamp(
+          zonesRef.current[zone] + alpha * (zoneRaw - zonesRef.current[zone]),
+          0,
+          1,
+        );
+      }
+      zonesRef.current = nextZones;
+
       const bounds = regionRef.current;
       const x0 = clamp(Math.floor(bounds.x * width), 0, width - 1);
       const y0 = clamp(Math.floor(bounds.y * height), 0, height - 1);
@@ -278,7 +345,6 @@ export function useMotionGate({
       previousGray = gray;
 
       const raw = total > 0 ? changed / total : 0;
-      const alpha = 1 - Math.exp(-delta / SMOOTHING_SECONDS);
       const smoothed = clamp(motionRef.current + alpha * (raw - motionRef.current), 0, 1);
       motionRef.current = smoothed;
 
@@ -306,7 +372,35 @@ export function useMotionGate({
         stopSinceRef.current = null;
       }
 
+      const candidate = dominantZone(nextZones, thresholds.play * 0.9);
+      if (candidate === null) {
+        candidateRef.current = null;
+        candidateSinceRef.current = null;
+        latchedRef.current = false;
+        setActiveZone(null);
+      } else {
+        if (candidateRef.current !== candidate) {
+          candidateRef.current = candidate;
+          candidateSinceRef.current = timestamp;
+          latchedRef.current = false;
+        }
+        const since = candidateSinceRef.current ?? timestamp;
+        if (
+          !latchedRef.current &&
+          timestamp - since >= ZONE_DWELL_MS &&
+          timestamp - lastFireRef.current >= ZONE_COOLDOWN_MS
+        ) {
+          latchedRef.current = true;
+          lastFireRef.current = timestamp;
+          if (gesturesEnabledRef.current) {
+            onGestureRef.current?.(candidate);
+          }
+        }
+        setActiveZone(candidate);
+      }
+
       setMotion(smoothed);
+      setZones(nextZones);
 
       if (timestamp - lastHistoryPush >= 100) {
         lastHistoryPush = timestamp;
@@ -333,6 +427,8 @@ export function useMotionGate({
     history,
     region,
     setRegion,
+    zones,
+    activeZone,
     motionRef,
     isMovingRef,
     everSawMotionRef,

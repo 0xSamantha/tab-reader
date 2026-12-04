@@ -40,6 +40,24 @@ describe('validateTab', () => {
     expect(result.errors.join(' ')).toContain('at least one note');
   });
 
+  it('accepts an Apple Music tab with no local audio file', () => {
+    const input = validTab();
+    delete (input as Record<string, unknown>).audioUrl;
+    (input as Record<string, unknown>).musicTrack = 'Test Song';
+    const result = validateTab(input);
+    expect(result.ok).toBe(true);
+    expect(result.tab?.audioUrl).toBe('');
+    expect(result.tab?.musicTrack).toBe('Test Song');
+  });
+
+  it('rejects a tab with no audio and no Music track', () => {
+    const input = validTab();
+    delete (input as Record<string, unknown>).audioUrl;
+    const result = validateTab(input);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(' ')).toContain('musicTrack');
+  });
+
   it('rejects an empty audio url', () => {
     const result = validateTab({ ...validTab(), audioUrl: '' });
     expect(result.ok).toBe(false);

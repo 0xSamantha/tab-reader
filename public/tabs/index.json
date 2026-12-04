@@ -13,5 +13,11 @@
     "id": "open-road",
     "title": "Open Road",
     "file": "open-road.json"
+  },
+  {
+    "id": "roxanne-bass",
+    "title": "Roxanne",
+    "file": "roxanne-bass.json",
+    "musicTrack": "Roxanne"
   }
 ]

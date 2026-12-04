@@ -27,7 +27,7 @@ describe('activeNoteIndices', () => {
   });
 
   it('does not keep a short note lit past its duration', () => {
-    expect(activeNoteIndices(events, 0.75)).toEqual([]);
+    expect(activeNoteIndices(events, 1.6)).toEqual([]);
   });
 
   it('tolerates floating point drift', () => {

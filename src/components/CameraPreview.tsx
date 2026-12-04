@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react';
-import type { CameraStatus } from '../types';
+import type { CameraStatus, GestureZone, ZoneActivity } from '../types';
 import type { MotionRegion } from '../lib/useMotionGate';
+import {
+  GESTURE_ZONES,
+  GESTURE_ZONE_GLYPHS,
+  GESTURE_ZONE_LABELS,
+  MUSIC_ZONE_GLYPHS,
+  MUSIC_ZONE_LABELS,
+  zoneRect,
+} from '../lib/gesture';
 
 interface CameraPreviewProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -8,6 +16,10 @@ interface CameraPreviewProps {
   status: CameraStatus;
   message: string | null;
   region: MotionRegion;
+  zones: ZoneActivity;
+  activeZone: GestureZone | null;
+  gesturesEnabled: boolean;
+  musicMode: boolean;
   visible: boolean;
   onRegionChange: (region: MotionRegion) => void;
 }
@@ -29,9 +41,15 @@ export function CameraPreview({
   status,
   message,
   region,
+  zones,
+  activeZone,
+  gesturesEnabled,
+  musicMode,
   visible,
   onRegionChange,
 }: CameraPreviewProps) {
+  const zoneLabels = musicMode ? MUSIC_ZONE_LABELS : GESTURE_ZONE_LABELS;
+  const zoneGlyphs = musicMode ? MUSIC_ZONE_GLYPHS : GESTURE_ZONE_GLYPHS;
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
 
@@ -103,6 +121,32 @@ export function CameraPreview({
           muted
           aria-hidden="true"
         />
+        {ready && gesturesEnabled ? (
+          <div className="camera__zones" aria-hidden="true">
+            {GESTURE_ZONES.map((zone) => {
+              const rect = zoneRect(zone);
+              const level = Math.min(1, zones[zone] * 12);
+              return (
+                <div
+                  key={zone}
+                  className={`camera__zone${activeZone === zone ? ' is-active' : ''}`}
+                  style={{
+                    left: `${rect.x * 100}%`,
+                    top: `${rect.y * 100}%`,
+                    width: `${rect.w * 100}%`,
+                    height: `${rect.h * 100}%`,
+                  }}
+                >
+                  <span>
+                    <em aria-hidden="true">{zoneGlyphs[zone]}</em>
+                    {zoneLabels[zone]}
+                  </span>
+                  <i className="camera__zone-level" style={{ transform: `scaleX(${level})` }} />
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
         {ready ? (
           <div
             className="camera__region"
@@ -133,7 +177,11 @@ export function CameraPreview({
         ) : null}
       </div>
       <p className="camera__hint">
-        Drag the box over your picking hand. The video never leaves this tab.
+        {gesturesEnabled
+          ? musicMode
+            ? 'Move a hand into a top zone: left is previous, center pauses, right is next. Drag the box over your picking hand.'
+            : 'Move a hand into a top zone: left rewinds, center pauses, right forwards. Drag the box over your picking hand.'
+          : 'Drag the box over your picking hand. The video never leaves this tab.'}
       </p>
     </div>
   );
